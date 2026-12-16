@@ -639,6 +639,28 @@ def consult(c, cfg, s, text, plan, engine, similarity, offer):
         pool = pool[:1]
     elif raw & terms("ارخص cheapest"):
         pool.sort(key=lambda p: p["price"])
+    elif not (specific or comparison or details or price) and raw & terms(
+        "رشحلي رشح اقترح recommend suggest"
+    ):
+        # Personalize only within the shopper's already-filtered candidates.
+        from .customers import account, receipts
+        from .personal import recommendations, why
+        from .retention import preferences
+
+        customer = account(c, s)
+        if customer:
+            matches = recommendations(
+                pool,
+                customer,
+                receipts(c, customer),
+                preferences(c, s),
+                s["cart"],
+                strict=False,
+            )
+            if matches:
+                pool = [item for item, reason in matches]
+                tools.extend(["read_purchase_history", "rank_recommendations"])
+                chunks.append(why(*matches[0], lang == "ar") + ".")
     picks = pool[:3]
     return present(
         c,

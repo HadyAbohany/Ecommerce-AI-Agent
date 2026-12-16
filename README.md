@@ -2,7 +2,7 @@
 
 ## Shop Agent Pro
 
-[Shop Agent Pro](shop-agent/README.md) is an independent Arabic and English sales assistant with a storefront, staff console, persistent carts, order management and optional AI providers. On first launch it loads the existing 1,000-product sample and bilingual policies into its own SQLite database. Both versions can run side by side.
+[Shop Agent Pro](shop-agent/README.md) is an independent Arabic and English sales assistant with a storefront, staff console, persistent carts, order management and optional AI providers. On first launch it loads the existing 1,000-product sample and bilingual policies into its own SQLite database. Both versions can run side by side. The [customer archive](shop-agent/docs/CUSTOMERS.md) groups 1,737 purchase lines into 1,440 historical orders for 1,287 shoppers. All 10,000 sample accounts have a preferred category for recommendations.
 
 [دليل تشغيل وكيل المبيعات](shop-agent/README.md) يشرح تجربة الكتالوج الكبير وإعدادات الصوت والصور والتكاملات.
 

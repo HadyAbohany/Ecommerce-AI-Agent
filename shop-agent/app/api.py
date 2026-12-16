@@ -31,6 +31,8 @@ from .chat import (
 )
 from .commerce import confirm, set_cart, transition
 from .config import ROOT, Settings
+from .customers import account, issue_ticket, receipts
+from .customers import summary as archive_summary
 from .db import (
     Database,
     audit,
@@ -62,6 +64,12 @@ class Input(BaseModel):
 class Start(Input):
     lang: Literal["ar", "en"] = "ar"
     ticket: str = Field(default="", max_length=100)
+
+
+class CustomerAccess(Input):
+    user_id: str = Field(default="", max_length=128)
+    sample: Literal["", "returning", "new"] = ""
+    lang: Literal["ar", "en"] = "ar"
 
 
 class Message(Input):
@@ -268,6 +276,38 @@ def create_app(cfg=None):
     def me(after: int = 0, key=credential):
         with db.engine.connect() as c:
             return snapshot(c, session(c, key), after)
+
+    @app.post("/api/ops/customer-ticket", dependencies=protected)
+    def customer_ticket(data: CustomerAccess):
+        if bool(data.user_id) == bool(data.sample):
+            raise HTTPException(422, "Choose a verified user ID or one sample")
+        with db.write() as c:
+            return issue_ticket(c, data.user_id, data.sample, data.lang)
+
+    @app.get("/api/ops/customer-archive", dependencies=protected)
+    def customer_archive():
+        with db.engine.connect() as c:
+            return archive_summary(c)
+
+    @app.post("/api/store/customer-ticket")
+    def verified_customer(data: CustomerAccess, key=credential):
+        if not cfg.customer_key or not hmac.compare_digest(
+            key.encode(), cfg.customer_key.encode()
+        ):
+            raise HTTPException(403, "store")
+        if not data.user_id or data.sample:
+            raise HTTPException(422, "Verified user ID required")
+        with db.write() as c:
+            return issue_ticket(c, data.user_id, "", data.lang, actor="store")
+
+    @app.get("/api/purchases")
+    def purchases(key=credential):
+        with db.engine.connect() as c:
+            s = session(c, key)
+            customer = account(c, s)
+            if not customer:
+                raise HTTPException(403, "customer sign-in required")
+            return {"orders": receipts(c, customer)}
 
     @app.post("/api/chat")
     def conversation(data: Message, key=credential):

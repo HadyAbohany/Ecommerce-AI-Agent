@@ -8,19 +8,8 @@ from sqlalchemy import select
 
 from app.catalog import catalog, parse_csv
 from app.chat import chat, history, open_session, session
-from app.config import ROOT, repository_folder
 from app.db import Database, orders, products, sessions, shop
 from app.repository import snapshot
-
-
-@pytest.fixture(scope="module")
-def repo_data():
-    folder = repository_folder() or ROOT.parent / "data"
-    if not (folder / "raw/products.csv").exists():
-        if (ROOT.parent / "PROJECT_CONTEXT.md").is_file():
-            pytest.fail("The repository dataset is missing")
-        pytest.skip("Standalone checkout without the repository dataset")
-    return folder
 
 
 def test_repository_preserves_every_price_stock_and_product_id(repo_data):

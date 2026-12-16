@@ -47,6 +47,7 @@ class Settings:
         )
     )
     staff: str = field(default_factory=staff_secret, repr=False)
+    customer_key: str = field(default=env("CUSTOMER_LINK_KEY", ""), repr=False)
     brand_ar: str = env("STORE_AR", "نَغَم")
     brand_en: str = env("STORE_EN", "NAGHAM")
     currency: str = env("CURRENCY", "EGP")
@@ -101,6 +102,12 @@ class Settings:
         from .providers import validate
 
         validate(self)
+        if self.customer_key and (
+            len(self.customer_key) < 32 or self.customer_key == self.staff
+        ):
+            raise ValueError(
+                "Use a separate CUSTOMER_LINK_KEY of at least 32 characters"
+            )
         from urllib.parse import urlsplit
 
         if self.carrier_url and (

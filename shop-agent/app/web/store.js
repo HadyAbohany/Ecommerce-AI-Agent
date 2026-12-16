@@ -21,7 +21,7 @@ const paths = {
   back: "M4 10a8 8 0 1 1 1 7M4 4v6h6",
 };
 let lang = localStorage.lang === "en" ? "en" : "ar",
-  token = localStorage.shopToken,
+  token = sessionStorage.customerToken || localStorage.shopToken,
   shop,
   me,
   seq = 0,
@@ -30,6 +30,7 @@ let lang = localStorage.lang === "en" ? "en" : "ar",
   timer,
   refreshId = 0;
 const tr = (ar, en) => (lang === "ar" ? ar : en);
+const memoryStore = () => (me?.customer_linked ? sessionStorage : localStorage);
 const icon = (name) =>
   '<svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="' +
   paths[name] +
@@ -161,17 +162,26 @@ function art(p) {
   );
 }
 function searchText(value) {
-  return value.toLowerCase().replace(/[أإآ]/g, "ا").replace(/ة/g, "ه")
-    .replace(/ى/g, "ي").replace(/[ـً-ْ]/g, "");
+  return value
+    .toLowerCase()
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ة/g, "ه")
+    .replace(/ى/g, "ي")
+    .replace(/[ـً-ْ]/g, "");
 }
 function grid() {
   const category = $("category");
   const selected = category.value;
-  const groups = [...new Set(shop.items.map((p) => p.category).filter(Boolean))].sort();
+  const groups = [
+    ...new Set(shop.items.map((p) => p.category).filter(Boolean)),
+  ].sort();
   category.hidden = !groups.length;
   const all = tr("كل الأقسام", "All categories");
   category.setAttribute("aria-label", all);
-  category.replaceChildren(new Option(all, ""), ...groups.map((name) => new Option(name, name)));
+  category.replaceChildren(
+    new Option(all, ""),
+    ...groups.map((name) => new Option(name, name)),
+  );
   if (groups.includes(selected)) category.value = selected;
   const query = searchText($("search").value.trim()).split(/\s+/);
   const items = shop.items.filter((p) => {
@@ -206,10 +216,13 @@ function grid() {
           "</button></div></article>",
       )
       .join("") || "<p>" + tr("مفيش نتائج", "No items found") + "</p>";
-  $("page").textContent = items.length + tr(" منتج · ", " items · ") + tr(
-    "صفحة " + (page + 1) + " من " + max,
-    "Page " + (page + 1) + " of " + max,
-  );
+  $("page").textContent =
+    items.length +
+    tr(" منتج · ", " items · ") +
+    tr(
+      "صفحة " + (page + 1) + " من " + max,
+      "Page " + (page + 1) + " of " + max,
+    );
   $("prev").disabled = !page;
   $("next").disabled = page + 1 >= max;
 }
@@ -221,6 +234,9 @@ function header() {
   document.title = shop.brand[lang] + " | " + $("service").textContent;
   $("language").innerHTML = icon("lang") + tr("English", "العربية");
   $("orders").innerHTML = icon("box") + tr("طلباتي", "My orders");
+  $("orders").title = me.customer_linked
+    ? tr("سجل حسابك", "Your purchase history")
+    : "";
   $("toChat").textContent = tr("المحادثة", "Chat");
   $("toProducts").textContent = tr("المنتجات", "Products");
   $("shelf").textContent = tr("تصفّح المنتجات", "Browse products");
@@ -299,6 +315,18 @@ function welcome() {
       tr("ايه سياسة الاسترجاع؟", "What is your return policy?"),
     ],
   ];
+  if (me.customer_linked) {
+    prompts[0] = [
+      "spark",
+      tr("ترشيحات ليك", "For you"),
+      tr("رشحلي على ذوقي", "My recommendations"),
+    ];
+    prompts[1] = [
+      "box",
+      tr("مشترياتي السابقة", "Past purchases"),
+      tr("اشتريت إيه قبل كده؟", "My purchase history"),
+    ];
+  }
   return (
     '<div class="welcome">' +
     mascot +
@@ -455,7 +483,9 @@ function detail(sku) {
       money(p.price) +
       "</h2><p>" +
       esc(p["description_" + lang]) +
-      (p.category && lang === "ar" ? '</p><p lang="en" dir="ltr">' + esc(p.description_en) : "") +
+      (p.category && lang === "ar"
+        ? '</p><p lang="en" dir="ltr">' + esc(p.description_en)
+        : "") +
       "</p><small>" +
       tr("الكمية المتاحة ", "Stock ") +
       p.stock +
@@ -700,6 +730,7 @@ async function myOrders() {
   const requests = await api("exchanges");
   const returns = await api("returns");
   const payment = shop.hosted_payment ? await api("payment-status") : {};
+  const purchases = me.customer_linked ? (await api("purchases")).orders : [];
   modal(
     tr("طلباتي", "My orders"),
     me.orders
@@ -807,10 +838,47 @@ async function myOrders() {
           "</article>",
       )
       .join("") ||
-      "<p>" +
-        tr("مفيش طلبات في الجلسة دي.", "No orders in this session.") +
-        "</p>",
+      (me.customer_linked
+        ? ""
+        : "<p>" +
+          tr("مفيش طلبات في الجلسة دي.", "No orders in this session.") +
+          "</p>"),
   );
+  if (me.customer_linked) {
+    $("content").insertAdjacentHTML(
+      "beforeend",
+      "<h3>" +
+        tr("سجل الشراء", "Purchase history") +
+        "</h3>" +
+        (purchases
+          .map(
+            (order) =>
+              '<article class="stack line"><bdi>' +
+              esc(order.date) +
+              "</bdi>" +
+              order.lines
+                .map(
+                  (line) =>
+                    '<div dir="auto">' +
+                    esc(line[lang]) +
+                    " × " +
+                    line.qty +
+                    " · " +
+                    money(line.price * line.qty, order.currency) +
+                    "</div>",
+                )
+                .join("") +
+              "</article>",
+          )
+          .join("") ||
+          "<p>" +
+            tr("لسه مفيش مشتريات مسجّلة.", "No recorded purchases yet.") +
+            "</p>") +
+        '<button class="primary" data-action="personal">' +
+        tr("رشحلي على ذوقي", "Recommend something for me") +
+        "</button>",
+    );
+  }
   $("content").insertAdjacentHTML(
     "beforeend",
     (payment.state ? paymentCard(payment) : "") +
@@ -892,8 +960,9 @@ document.addEventListener("click", async (e) => {
       )
     ) {
       await api("logout", {});
-      localStorage.removeItem("shopToken");
-      localStorage.removeItem("shopMemory");
+      if (me.customer_linked) sessionStorage.removeItem("customerToken");
+      else localStorage.removeItem("shopToken");
+      memoryStore().removeItem("shopMemory");
       sessionStorage.removeItem("pending");
       location.reload();
       return;
@@ -904,6 +973,10 @@ document.addEventListener("click", async (e) => {
     }
     if (d.action === "bag") bag();
     if (d.action === "orders") await myOrders();
+    if (d.action === "personal") {
+      $("modal").close();
+      await say(tr("رشحلي على ذوقي", "My recommendations"));
+    }
     if (d.action === "checkout") checkout();
     if (d.action === "handoff") $("handoff").click();
     if (d.cancel)
@@ -937,25 +1010,30 @@ async function init() {
       me = await api("me");
     } catch (e) {
       if (!["session", "token"].includes(e.message)) throw e;
+      sessionStorage.removeItem("customerToken");
       token = null;
     }
   }
   if (!token || ticket) {
     token = (await api("session", { lang, ticket: ticket || "" })).token;
-    localStorage.shopToken = token;
     me = await api("me");
+    sessionStorage.removeItem("customerToken");
+    sessionStorage.removeItem("shopMemory");
+    sessionStorage.removeItem("pending");
+    if (me.customer_linked) sessionStorage.customerToken = token;
+    else localStorage.shopToken = token;
   }
-  if (!ticket && localStorage.shopMemory && !me.preferences) {
+  if (!ticket && memoryStore().shopMemory && !me.preferences) {
     try {
       me.preferences = (
         await api("preferences", {
           action: "restore",
-          token: localStorage.shopMemory,
+          token: memoryStore().shopMemory,
         })
       ).profile;
     } catch (err) {
       if (err.message === "profile expired")
-        localStorage.removeItem("shopMemory");
+        memoryStore().removeItem("shopMemory");
     }
   }
   header();
@@ -1215,7 +1293,7 @@ $("prefs").onclick = () => {
         consent: true,
         ...Object.fromEntries(new FormData(e.target)),
       });
-      localStorage.shopMemory = r.token;
+      memoryStore().shopMemory = r.token;
       me.preferences = r.profile;
       $("modal").close();
       note(tr("حفظنا تفضيلاتك", "Preferences saved"));
@@ -1232,7 +1310,7 @@ $("prefs").onclick = () => {
     $("forget").onclick = async () => {
       try {
         await api("preferences", { action: "forget" });
-        localStorage.removeItem("shopMemory");
+        memoryStore().removeItem("shopMemory");
         me.preferences = null;
         $("modal").close();
         note(tr("اتمسحت تفضيلاتك", "Preferences removed"));

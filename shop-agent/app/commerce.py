@@ -79,6 +79,11 @@ def quote(c, cart, cfg, zone="", grant=None, rate=None):
                 "ar": p["details"]["ar"],
                 "en": p["details"]["en"],
                 "price": p["price"],
+                **{
+                    k: p["details"][k]
+                    for k in ("category", "subcategory", "brand")
+                    if k in p["details"]
+                },
             }
         )
     subtotal = sum(l["qty"] * l["price"] for l in lines)

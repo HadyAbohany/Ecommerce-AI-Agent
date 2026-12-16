@@ -196,9 +196,41 @@ class Database:
                 )
                 if items:
                     replace(c, items, source)
+            # Existing repository demos gain the archive on upgrade. No reseed of
+            # inventory, conversations, payments or fulfillment records.
+            if config.demo and config.repository_data:
+                source = c.scalar(select(shop.c.source).with_for_update())
+                if source == "repository" and not c.scalar(
+                    select(customers.c.id).limit(1)
+                ):
+                    from .customers import import_history
+
+                    import_history(c, config.repository_data / "raw", config.currency)
 
 
 # Additive tables keep existing shops and their order history intact.
+customers = Table(
+    "store_customers",
+    meta,
+    C("id", String, primary_key=True),
+    C("category", String, nullable=False),
+)
+archive = Table(
+    "purchase_archive",
+    meta,
+    C("id", String, primary_key=True),
+    C("customer", ForeignKey("store_customers.id"), nullable=False, index=True),
+    C("receipt", String, nullable=False),
+    C("purchased", String, nullable=False),
+    C("currency", String, nullable=False),
+    C("item", JSON, nullable=False),
+)
+customer_sessions = Table(
+    "customer_sessions",
+    meta,
+    C("sid", ForeignKey("shopsessions.id"), primary_key=True),
+    C("customer", ForeignKey("store_customers.id"), nullable=False, index=True),
+)
 watches = Table(
     "stock_alerts",
     meta,

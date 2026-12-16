@@ -3,7 +3,8 @@
   width: min(1120px, 92%);
   margin: auto;
 }
-.top a {
+.top a,
+#customerResult a {
   color: var(--pine);
   font-weight: 600;
   text-decoration: none;

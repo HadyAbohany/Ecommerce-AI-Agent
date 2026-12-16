@@ -5,12 +5,15 @@ from fastapi import HTTPException
 from sqlalchemy import select
 
 from .aftercare import payment_message
-from .agent import answer, language, planner
+from .agent import answer, language, local_plan, planner
 from .brand import book, greet, style
 from .catalog import catalog
 from .commerce import own_orders, status
+from .customers import account
 from .db import lessons, messages, now, one, outbox, rows, sessions, shop, tickets
 from .offers import offers, suggest
+from .personal import intent as personal_intent
+from .personal import reply as personal_reply
 from .providers import resolve
 from .retention import preferences, recall, reminder_message, scheduled
 from .retrieval import norm, semantic
@@ -80,6 +83,7 @@ def history(c, sid, after=0):
 
 def snapshot(c, s, after=0):
     return {
+        "customer_linked": account(c, s) is not None,
         "messages": history(c, s["id"], after),
         "orders": list(map(public_order, own_orders(c, s["id"]))),
         "quote": s["quote"],
@@ -131,6 +135,8 @@ def send(c, cfg, s, role, body, data=None, event=None):
 
 
 def chat(db, cfg, token, text, event, peer=None):
+    request = personal_intent(norm(text))
+
     def get(c, lock=False):
         if not peer:
             return session(c, token, lock)
@@ -157,10 +163,16 @@ def chat(db, cfg, token, text, event, peer=None):
         settings = one(c, select(shop))
         tone = book(c)["rules"]["tone"]
         docs = settings["knowledge"]
-        items = catalog(c) if resolve(cfg) and not (s and s["human"]) else []
+        items = (
+            catalog(c)
+            if not request and resolve(cfg) and not (s and s["human"])
+            else []
+        )
     plan, engine = (
         (None, None)
         if s and s["human"]
+        else (local_plan(text), "local")
+        if request
         else planner(
             cfg,
             text,
@@ -174,7 +186,7 @@ def chat(db, cfg, token, text, event, peer=None):
     )
     similarity = (
         semantic(cfg, text, docs)
-        if plan and plan.intent in ("policy", "unknown", "search")
+        if not request and plan and plan.intent in ("policy", "unknown", "search")
         else []
     )
     with db.write() as c:
@@ -203,6 +215,8 @@ def chat(db, cfg, token, text, event, peer=None):
                 s["context"].pop("proposal", None)
             rules = book(c)["rules"]
             result = reminder_message(c, s, norm(text))
+            if not result and request and plan.intent != "handoff":
+                result = personal_reply(c, cfg, s, norm(text), request)
             if not result and plan.intent != "handoff":
                 result = payment_message(c, cfg, s, norm(text))
             remembered = recall(c, s, norm(text)) if not result else None

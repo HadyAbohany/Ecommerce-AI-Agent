@@ -4,6 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.api import Settings, create_app
+from app.config import ROOT, repository_folder
 
 
 @pytest.fixture
@@ -11,6 +12,7 @@ def cfg(tmp_path):
     return Settings(
         db="sqlite:///" + str(tmp_path / "test.sqlite"),
         staff="x" * 32,
+        customer_key="",
         gemini="",
         provider="auto",
         openai_key="",
@@ -47,3 +49,13 @@ def api(cfg):
 
     with patch("app.api.worker", idle), TestClient(create_app(cfg)) as a:
         yield a
+
+
+@pytest.fixture(scope="module")
+def repo_data():
+    folder = repository_folder() or ROOT.parent / "data"
+    if not (folder / "raw/products.csv").exists():
+        if (ROOT.parent / "PROJECT_CONTEXT.md").is_file():
+            pytest.fail("The repository dataset is missing")
+        pytest.skip("Standalone checkout without the repository dataset")
+    return folder

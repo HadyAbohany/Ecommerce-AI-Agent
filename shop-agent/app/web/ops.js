@@ -9,7 +9,7 @@ const esc = (s) =>
       ],
   );
 let key = sessionStorage.ops || "",
-  tab = "summary",
+  tab = location.hash === "#customers" ? "customers" : "summary",
   data,
   active,
   inventory,
@@ -404,6 +404,63 @@ function events() {
     )
   );
 }
+async function customers() {
+  const stats = await api("/customer-archive");
+  if (!stats.customers)
+    return card("سجل العملاء", "مفيش سجل سابق مستورد للمتجر ده.");
+  const counts = [
+    ["حساب", stats.customers],
+    ["عميل اشترى قبل كده", stats.buyers],
+    ["طلب سابق", stats.orders],
+    ["بند شراء", stats.lines],
+  ];
+  return (
+    '<div class="kpis">' +
+    counts
+      .map(
+        ([title, n]) =>
+          '<article class="card kpi"><small>' +
+          title +
+          "</small><b>" +
+          n.toLocaleString("en-US") +
+          "</b></article>",
+      )
+      .join("") +
+    "</div>" +
+    card(
+      "جرّب الترشيحات",
+      '<form class="stack" id="customerSample">' +
+        "<p>اختار حساب من بيانات التجربة. اسأل «اشتريت إيه قبل كده؟» وبعدها «رشحلي حاجة على ذوقي».</p>" +
+        '<div class="flow"><button class="primary" value="returning">عميل له مشتريات</button>' +
+        '<button class="line" value="new">عميل بدون مشتريات</button></div></form>',
+    ) +
+    card(
+      "فتح حساب محدد",
+      '<form class="stack" id="customerAccess">' +
+        "<p>اتأكد من هوية العميل في نظام المتجر الأول. استخدم معرّف الحساب من ملف المستخدمين.</p>" +
+        '<label>معرّف العميل<input required name="user_id" maxlength="128" dir="ltr" autocomplete="off" placeholder="user_id"></label>' +
+        '<button class="line">إنشاء رابط خاص</button></form>',
+    ) +
+    '<div id="customerResult" role="status"></div>'
+  );
+}
+async function customerLink(fields) {
+  const box = $("customerResult");
+  box.replaceChildren();
+  const grant = await api("/customer-ticket", fields);
+  if (!box.isConnected || !key) return;
+  const url = new URL("/", location.origin);
+  url.hash = new URLSearchParams({ ticket: grant.ticket });
+  box.innerHTML = card(
+    "الجلسة جاهزة",
+    '<div class="stack"><p>رابط خاص للاستخدام مرة واحدة خلال ١٠ دقائق. يفتح سجل المشتريات في تبويب مستقل.</p>' +
+      '<a target="_blank" rel="noopener noreferrer">فتح محادثة العميل ↗</a></div>',
+  );
+  const link = box.querySelector("a");
+  link.href = url;
+  link.onclick = () => setTimeout(() => box.replaceChildren(), 0);
+  box.scrollIntoView({ block: "nearest" });
+}
 async function paint() {
   document
     .querySelectorAll("nav button")
@@ -411,6 +468,7 @@ async function paint() {
   $("view").innerHTML = await {
     summary,
     inbox,
+    customers,
     orders,
     catalog,
     events,
@@ -495,6 +553,10 @@ document.addEventListener("submit", async (e) => {
   btn.disabled = true;
   try {
     const fields = Object.fromEntries(new FormData(form));
+    if (form.id === "customerSample")
+      return await customerLink({ sample: btn.value });
+    if (form.id === "customerAccess")
+      return await customerLink({ user_id: fields.user_id });
     if (form.id === "brandForm") await publishBrand(form);
     if (form.id === "referenceForm") {
       const file = fields.image;
