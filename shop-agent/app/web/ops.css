@@ -1,0 +1,266 @@
+.top,
+#desk {
+  width: min(1120px, 92%);
+  margin: auto;
+}
+.top a {
+  color: var(--pine);
+  font-weight: 600;
+  text-decoration: none;
+}
+.brand {
+  font-size: 20px;
+}
+#login {
+  width: min(420px, 92%);
+  margin: 12vh auto;
+  padding: 30px;
+}
+#desk {
+  padding: 32px 0;
+}
+.heading,
+nav,
+.flow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.heading h1 {
+  font-size: 28px;
+}
+.heading button {
+  background: white;
+}
+nav {
+  margin: 24px 0;
+  gap: 6px;
+  overflow: auto;
+  flex-wrap: nowrap;
+}
+nav button {
+  white-space: nowrap;
+  font-size: 15px;
+}
+nav button.active {
+  background: var(--pine);
+  color: #fff;
+}
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+#view,
+.list {
+  display: grid;
+  gap: 16px;
+}
+.card {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 19px;
+  padding: 22px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.card h3 {
+  margin-bottom: 10px;
+}
+.kpi b {
+  display: block;
+  font-size: 28px;
+  margin: 4px 0;
+}
+.kpi:first-child {
+  background: var(--pine);
+  color: white;
+}
+.kpi:first-child small {
+  color: var(--leaf);
+}
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+}
+.queue {
+  grid-template-columns: minmax(210px, 1fr) minmax(0, 2fr);
+}
+.list {
+  max-height: 69vh;
+  overflow: auto;
+  align-content: start;
+  gap: 8px;
+}
+.list button {
+  padding: 14px;
+  text-align: start;
+  display: block;
+  background: white;
+  border: 1px solid var(--line);
+  min-width: 0;
+}
+.list button.active {
+  border-color: var(--pine);
+  background: var(--mint);
+}
+.list button span {
+  display: block;
+  font-weight: 400;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 14px;
+  color: var(--muted);
+  margin-top: 5px;
+}
+.tag {
+  color: var(--pine);
+  background: #e1f3dc;
+  font-size: 13px;
+  border-radius: 8px;
+  padding: 4px 9px;
+}
+.tag.hot {
+  background: #ffebdb;
+  color: #903913;
+}
+.feed {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.feed:last-child {
+  border: none;
+}
+.feed b {
+  font-size: 15px;
+}
+.stream {
+  overflow: auto;
+  max-height: 43vh;
+}
+.stream p {
+  padding: 12px 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.stream p small {
+  display: block;
+  color: var(--pine);
+  font-weight: 700;
+}
+.stream .customer {
+  background: var(--paper);
+  padding: 12px;
+  border-radius: 12px;
+}
+#view textarea {
+  resize: vertical;
+}
+.scroll {
+  overflow: auto;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+th,
+td {
+  text-align: start;
+  padding: 13px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+  font-size: 14px;
+}
+.line {
+  background: white;
+}
+.note {
+  color: var(--muted);
+  font-size: 14px;
+}
+.grow {
+  flex: 1;
+}
+.editor {
+  font:
+    14px/1.5 ui-monospace,
+    monospace;
+}
+.stack .flow input {
+  flex: 1;
+  min-width: 120px;
+}
+@media (max-width: 800px) {
+  .kpis {
+    grid-template-columns: 1fr 1fr;
+  }
+  .split {
+    grid-template-columns: 1fr;
+  }
+  .list {
+    max-height: 230px;
+  }
+  #desk {
+    padding: 20px 0;
+  }
+  .top a {
+    font-size: 13px;
+  }
+  .brand {
+    font-size: 16px;
+  }
+  .kpi b {
+    font-size: 20px;
+  }
+  .card {
+    padding: 16px;
+  }
+  .top .brand img {
+    width: 27px;
+  }
+  .heading h1 {
+    font-size: 22px;
+  }
+  .top {
+    gap: 7px;
+  }
+}
+.stream p button {
+  padding: 3px 9px;
+  font-size: 12px;
+  border: 1px solid #a8cbb5;
+  background: white;
+  color: var(--pine);
+  margin-top: 4px;
+}
+.stream small {
+  overflow-wrap: anywhere;
+}
+.rules {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 12px;
+  align-items: end;
+  border: 0;
+  padding: 12px 0;
+  margin: 0;
+  min-width: 0;
+}
+.rules label,
+.rules select {
+  min-width: 0;
+  width: 100%;
+}
+nav {
+  overflow-x: auto;
+}
+nav button {
+  white-space: nowrap;
+}

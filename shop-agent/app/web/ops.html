@@ -1,0 +1,60 @@
+<!doctype html>
+<html dir="rtl" lang="ar">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>تشغيل المتجر</title>
+    <link rel="icon" href="/static/mark.svg" />
+    <link rel="stylesheet" href="/static/style.css" />
+    <link rel="stylesheet" href="/static/ops.css" />
+    <script src="/static/ops.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <div class="top">
+        <div class="brand">
+          <img width="35" src="/static/mark.svg" alt="" />تشغيل المتجر
+        </div>
+        <div class="fill"></div>
+        <a href="/" target="_blank" rel="noopener">زيارة المتجر</a
+        ><button id="logout" class="line" hidden>خروج</button>
+      </div>
+    </header>
+    <form class="panel stack" id="login">
+      <h2>دخول فريق المتجر</h2>
+      <p>استخدم مفتاح التشغيل الخاص بالمتجر.</p>
+      <label
+        >مفتاح التشغيل<input
+          id="key"
+          type="password"
+          autocomplete="current-password"
+          required
+          dir="ltr" /></label
+      ><small
+        >في النسخة المحلية هتلاقي المفتاح في ملف
+        <bdi>.local/staff.key</bdi> داخل المشروع.</small
+      ><button class="primary">دخول</button>
+    </form>
+    <div id="desk" hidden>
+      <div class="heading">
+        <div>
+          <h1 id="name"></h1>
+          <small id="live"></small>
+        </div>
+        <div class="fill"></div>
+        <button class="line" id="refresh">تحديث</button>
+      </div>
+      <nav>
+        <button data-tab="summary">نظرة عامة</button
+        ><button data-tab="inbox">المحادثات</button
+        ><button data-tab="orders">الطلبات</button
+        ><button data-tab="catalog">الكتالوج والسياسات</button
+        ><button data-tab="service">جودة البيع وخدمة العملاء</button
+        ><button data-tab="brand">أسلوب البيع والعروض</button
+        ><button data-tab="events">سجل التشغيل</button>
+      </nav>
+      <div id="view"></div>
+    </div>
+    <div id="toast" role="status" hidden></div>
+  </body>
+</html>

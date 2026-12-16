@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#f7f8f4" />
+    <link rel="icon" href="/static/mark.svg" />
+    <title>مساعد التسوّق</title>
+    <link rel="stylesheet" href="/static/style.css" />
+    <script defer src="/static/store.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="top">
+        <div class="brand">
+          <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
+            <rect width="36" height="36" rx="12" fill="#10493e" />
+            <path
+              d="M9 17v4m6-11v17m6-20v17m6-9v4"
+              stroke="#d3f8aa"
+              stroke-width="3.8"
+              stroke-linecap="round"
+            /></svg
+          ><b id="brand"></b>
+        </div>
+        <span class="service" id="service"></span>
+        <div class="fill"></div>
+        <button id="language"></button><button id="orders"></button
+        ><button id="bag" class="primary"></button>
+      </div>
+    </header>
+    <main>
+      <nav id="mobile">
+        <button id="toChat" aria-pressed="true"></button
+        ><button id="toProducts" aria-pressed="false"></button>
+      </nav>
+      <section class="chat panel">
+        <div class="chathead">
+          <span class="status"></span><strong id="online"></strong>
+          <div class="fill"></div>
+          <button class="mini" id="prefs">♡</button
+          ><button id="handoff"></button>
+        </div>
+        <div class="thread" id="thread" aria-live="polite"></div>
+        <div id="typing" hidden></div>
+        <div class="composer">
+          <form id="send">
+            <button type="button" class="mini" id="attach" hidden>＋</button
+            ><button type="button" class="mini" id="record" hidden>◉</button
+            ><input type="file" id="upload" hidden />
+            <input
+              id="input"
+              maxlength="1200"
+              dir="auto"
+              required
+              autocomplete="off"
+            /><button class="primary" id="sendBtn"></button>
+          </form>
+          <small id="privacy"></small>
+        </div>
+      </section>
+      <aside class="panel products">
+        <div class="phead">
+          <h2 id="shelf"></h2>
+          <div class="fill"></div>
+          <button id="prev"></button><button id="next"></button>
+        </div>
+        <label class="find"
+          ><span id="lens"></span><input id="search" dir="auto" type="search"
+        /></label>
+        <select id="category" hidden></select>
+        <div id="grid"></div>
+        <small id="page"></small>
+      </aside>
+    </main>
+    <dialog id="modal">
+      <div class="modalhead">
+        <h2 id="title"></h2>
+        <button id="close" aria-label="إغلاق / Close">×</button>
+      </div>
+      <div id="content"></div>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+  </body>
+</html>

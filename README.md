@@ -1,5 +1,22 @@
 # E-commerce AI Agent
 
+## Shop Agent Pro
+
+[Shop Agent Pro](shop-agent/README.md) is an independent Arabic and English sales assistant with a storefront, staff console, persistent carts, order management and optional AI providers. On first launch it loads the existing 1,000-product sample and bilingual policies into its own SQLite database. Both versions can run side by side.
+
+[دليل تشغيل وكيل المبيعات](shop-agent/README.md) يشرح تجربة الكتالوج الكبير وإعدادات الصوت والصور والتكاملات.
+
+```bash
+cd shop-agent
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8743 --no-access-log
+```
+
+Open [the demo store](http://127.0.0.1:8743). Try “رشحلي موبايل سامسونج في حدود ١٠٠” or “How much are the LG Pixel13 Wireless Headphones?”. The checkout uses sample prices and local orders. For a merchant deployment, use a separate database and review the [setup guide](shop-agent/docs/PRO.md).
+
+## Original multi-channel agent
+
 A multi-channel AI agent for online stores — not just a chatbot that answers questions, but an agent that can **look up real product/order data, search store policies, and take actions like placing orders**, all through **one single API** that any channel (website, WhatsApp, Telegram, mobile app...) can plug into without any changes to the agent itself.
 
 Built as a portfolio project demonstrating production-style RAG + database tool use + LLM function calling, alongside [RAG1](#related-project) (a clinical RAG decision-support assistant).

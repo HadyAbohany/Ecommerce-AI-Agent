@@ -1,0 +1,19 @@
+[
+  {"name":"discovery","turns":[
+    {"text":"ميزانيتي ألف ونص","expect":{"kind":"clarify","cart":{}}},
+    {"text":"سماعة للسفر وللمكالمات","expect":{"stage":"discovery","cart":{}}},
+    {"text":"للسفر","expect":{"skus":["AIR"],"tools":["search_catalog","check_stock","preview_total"]}},
+    {"text":"طب حاجة أرخص للجيم","expect":{"skus":["BUD"],"objection":"price","tools":["find_alternatives","compare_products"]}},
+    {"text":"ضيفها وقولي الضمان والشحن","expect":{"stage":"review","cart":{"BUD":1},"tools":["set_cart","read_policy","review_cart"]}}
+  ]},
+  {"name":"refusal","lang":"en","turns":[
+    {"text":"Headphones for calls","expect":{"skus":["LITE"]}},
+    {"text":"Maybe later","expect":{"stage":"paused","cart":{}}},
+    {"text":"Okay","expect":{"cart":{}}}
+  ]},
+  {"name":"verified_policy","turns":[
+    {"text":"بودز برو متاحة؟","expect":{"tools":["find_alternatives"],"cart":{}}},
+    {"text":"بلغني لما ترجع","expect":{"kind":"watch","cart":{}}},
+    {"text":"والضمان والاسترجاع؟","expect":{"kind":"policy","contains":["١٤","سنة"]}}
+  ]}
+]
