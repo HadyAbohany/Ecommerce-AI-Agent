@@ -8,7 +8,7 @@ from .brand import book, request_kind
 from .catalog import catalog, money
 from .commerce import quote, set_cart
 from .db import now
-from .needs import YES, features, named, objection, paused, tags
+from .needs import YES, compact_models, features, named, objection, paused, tags
 from .retrieval import norm
 
 
@@ -108,7 +108,9 @@ def offers(c, cfg, s, text, plan):
         x in t for x in ("مش عايز", "بلاش", "من غير", "no thanks", "don t", "without")
     ):
         return
-    picks = named(items, t)
+    picks = named(items, compact_models(items, t))
+    if picks is None:
+        return
     if not picks:
         ids = ctx.get("last", [])
         if len(cart) == 1 and (len(ids) != 1 or ids[0] not in cart):

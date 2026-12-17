@@ -7,7 +7,7 @@ from math import log, sqrt
 
 import httpx
 
-MAP = str.maketrans("أإآىةؤئ٠١٢٣٤٥٦٧٨٩", "ااايهوي0123456789")
+MAP = str.maketrans("أإآىةؤئچ٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "ااايهويج01234567890123456789")
 
 
 def norm(text):

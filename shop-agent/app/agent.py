@@ -11,7 +11,7 @@ from sqlalchemy import select
 from .catalog import money
 from .commerce import delivery_fee, own_orders, set_cart, status
 from .db import log, one, shop
-from .needs import YES, budget, paused
+from .needs import YES, paused, shopping_numbers
 from .providers import resolve, run
 from .retrieval import norm, terms
 from .sales import RETURNS, articles, consult
@@ -63,26 +63,36 @@ def local_plan(text):
     def has(options):
         return bool(words.intersection(norm(options).split()))
 
+    slot, numbers, qty, ceiling = shopping_numbers(t)
     intent = "unknown"
     if (
         has(
             "موظف موظفة موظفين انسان بشري موظفكم الدعم support human agent person representative"
         )
-        or "اكلم حد" in t
+        or has("لموظف لموظفه")
+        or any(
+            phrase in t
+            for phrase in ("اكلم حد", "خدمه العملاء", "حد من الفريق", "بني ادم")
+        )
     ):
         intent = "handoff"
-    elif has("شيل شيلها شيله احذف امسح remove delete") and not has(
+    elif has("شيل شيلها شيله احذف احذفها امسح امسحها remove delete") and not has(
         "مش متشيلش ماتشيلش not never"
     ):
         intent = "remove"
     elif (
-        has("خليها خليهم خليه غير عدل change set")
-        and has("كمية الكميه اتنين قطعتين قطعه تلاته quantity two one three")
+        has("خليها خليهم خليه رجعها غير عدل change set")
+        and (
+            has(
+                "كمية الكميه اتنين قطعتين قطعه قطع واحد واحده تلاته quantity two one three"
+            )
+            or re.search(r"\b(?:خليها|خليهم|خليه|رجعها|عدل) (?:ل *)?\d+\b", t)
+        )
         and not has("مش متغيرش not never")
     ):
         intent = "quantity"
     elif has("الغي الغاء ارجع ابدل cancel return exchange refund") and not has(
-        "ضيفها اضف ضيف add"
+        "ضيفها اضف ضيف ضيفلي add"
     ):
         intent = "policy"
     elif (
@@ -93,10 +103,10 @@ def local_plan(text):
         or re.search(r"ng [0-9a-f]{10}", t)
     ):
         intent = "status"
-    elif has("قارن قارني مقارنة فرق compare difference vs"):
+    elif has("قارن قارنهم قارني مقارنة فرق compare difference vs"):
         intent = "compare"
     elif has(
-        "اضف زود حطها ضيفها ضيفه اضيف ضيف حط حطلي اشتري اطلب احجز add buy purchase"
+        "اضف زود حطها ضيفها ضيفه اضيف ضيف ضيفلي حط حطلي اشتري اطلب احجز add buy purchase"
     ):
         intent = "add"
     elif has("السلة سلة سلتي عربه المجموع هحاسب ادفعلك cart bag basket checkout"):
@@ -128,13 +138,24 @@ def local_plan(text):
         "رشحلي رشح عايز عاوز محتاج اقترح منتجات منتجاتكم اعرض ارخص اغلي اسعار كتالوج وريني سعر ميزانيه recommend suggest catalog products show price under budget cheaper cheapest browse"
     ):
         intent = "search"
-    numbers = [int(x) for x in re.findall(r"(?<![a-z0-9])\d{1,8}(?![a-z0-9])", t)]
-    ceiling = budget(t)
     # Do not use search terms here. They deliberately drop conditional words.
     if intent in ("add", "quantity", "remove") and (
         set(t.split())
         & {
             "لو",
+            "بشرط",
+            "شرط",
+            "استني",
+            "استنوا",
+            "استنا",
+            "اوعي",
+            "هقولك",
+            "او",
+            "ولا",
+            "or",
+            "unless",
+            "provided",
+            "wait",
             "ولو",
             "اذا",
             "هل",
@@ -144,30 +165,26 @@ def local_plan(text):
             "مش",
             "لا",
             "بلاش",
-            "اوعي",
             "ما",
             "متضيفش",
             "ماتضيفش",
             "if",
-            "unless",
             "never",
             "not",
             "can",
             "could",
             "would",
         }
-        or any(marker in t for marker in ("don t", "do not", "ماتحطش"))
+        or any(
+            marker in t
+            for marker in ("don t", "do not", "ماتحطش", "غيرت رايي", "بس لو", "only if")
+        )
         or "?" in text
         or "؟" in text
     ):
         intent = "search" if intent == "add" else "cart"
-    if intent == "add" and (numbers and any(n == 0 or n > 50 for n in numbers)):
+    if intent == "add" and any(n == 0 or n > 50 for n in numbers):
         intent = "search"
-    qty = next((n for n in numbers if 0 < n <= 50 and n != ceiling), 1)
-    if has("تلاته ثلاثه three"):
-        qty = 3
-    if has("اتنين قطعتين اثنين two"):
-        qty = 2
     index = next(
         (
             i
@@ -185,6 +202,8 @@ def local_plan(text):
     )
     if index == 1 and not has("التاني الثانية التانية ثاني second"):
         index = None
+    if slot is not None:
+        index = slot
     if intent == "quantity" and (
         not numbers
         and not has("واحده واحد قطعه اتنين قطعتين اثنين تلاته ثلاثه one two three")
@@ -487,7 +506,7 @@ def answer(c, cfg, s, text, plan, engine, similarity):
                 candidates = q["lines"][plan.index : plan.index + 1]
             if len(q["lines"]) == 1 and not candidates and plan.index is None:
                 relevant = terms(text) - terms(
-                    "شيلها شيله شيل امسح احذف المنتج ده دا السلة من سله السلعه اخر قطعه واحده واحد اتنين قطعتين تلاته ثلاثه خليه خليها خليهم الكميه عدل غير remove delete this item that cart bag one two three set quantity change please it"
+                    "شيلها شيله شيل امسح احذف امسحها احذفها رجعها ل المنتج ده دا السلة من سله السلعه اخر قطعه واحده واحد اتنين قطعتين تلاته ثلاثه خليه خليها خليهم الكميه عدل غير remove delete this item that cart bag one two three set quantity change please it"
                 )
                 if not any(not w.isdigit() for w in relevant):
                     candidates = q["lines"]

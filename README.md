@@ -15,6 +15,8 @@ python3 -m venv .venv
 
 Open [the demo store](http://127.0.0.1:8743). Try “رشحلي موبايل سامسونج في حدود ١٠٠” or “How much are the LG Pixel13 Wireless Headphones?”. The checkout uses sample prices and local orders. For a merchant deployment, use a separate database and review the [setup guide](shop-agent/docs/PRO.md).
 
+The [TalabTalk Egyptian Arabic dialogue suite](shop-agent/docs/EGYPTIAN.md) replays 200 synthetic shopping conversations offline. From `shop-agent`, install `requirements-dev.txt` and run `.venv/bin/python -m pytest -q tests/test_egyptian.py::test_dialogue`.
+
 ## Original multi-channel agent
 
 A multi-channel AI agent for online stores — not just a chatbot that answers questions, but an agent that can **look up real product/order data, search store policies, and take actions like placing orders**, all through **one single API** that any channel (website, WhatsApp, Telegram, mobile app...) can plug into without any changes to the agent itself.

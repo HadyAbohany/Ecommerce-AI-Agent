@@ -8,12 +8,14 @@ from .commerce import delivery_fee, quote, set_cart
 from .db import now, one, shop
 from .needs import (
     YES,
+    compact_models,
     features,
     named,
     near,
     objection,
     priorities_for,
     resolve_uses,
+    shopping_numbers,
     signals,
     tags,
     use_reason,
@@ -25,7 +27,7 @@ SHIPPING = terms("shipping شحن توصيل delivery")
 WARRANTY = terms("ضمان warranty")
 RETURNS = terms("استرجاع ارجع ابدل استبدال تبديل exchange return returns")
 ADD = terms(
-    "اضف زود حطها ضيفها ضيفه اضيف ضيف حط حطلي اشتري اطلب احجز add buy purchase واحده واحد قطعه اتنين قطعتين اثنين تلاته ثلاثه one two three this it دا المنتج السله سلتي cart bag to please ده دي خلاص"
+    "اضف زود حطها ضيفها ضيفه اضيف ضيف ضيفلي حط حطلي اشتري اطلب احجز add buy purchase واحده واحد قطعه قطع اتنين قطعتين اثنين تلاته ثلاثه one two three this it دا المنتج السله سلتي cart bag to please ده دي خلاص"
 )
 
 
@@ -71,6 +73,12 @@ def consult(c, cfg, s, text, plan, engine, similarity, offer):
     lang = s["lang"]
     ctx = s["context"]
     t = norm(text)
+    items = catalog(c)
+    compact = compact_models(items, t)
+    if compact != t:
+        # A split model number must never become a budget or quantity.
+        _, _, plan.quantity, plan.ceiling = shopping_numbers(compact)
+        t = compact
     raw = terms(t)
     tr = lambda a, b: a if lang == "ar" else b
     cash = lambda n: money(n, cfg, lang)
@@ -85,11 +93,30 @@ def consult(c, cfg, s, text, plan, engine, similarity, offer):
     if any(x in t for x in ("بدون ميزانيه", "اي سعر", "no budget", "no limit")):
         ctx.pop("ceiling", None)
         ctx.pop("inclusive", None)
+    # A price constraint and a question about delivery fees are different.
+    inclusive = bool(
+        set(t.split())
+        & {"بالشحن", "شامل", "شامله", "بالتوصيل", "delivered", "including", "shipped"}
+    )
+    refine_budget = bool(
+        (ctx.get("focus") or ctx.get("last"))
+        and not s["cart"]
+        and (
+            plan.ceiling
+            or (
+                ctx.get("ceiling")
+                and inclusive
+                and not raw & {"بكام", "كام", "كم", "much"}
+                and "?" not in text
+                and "؟" not in text
+            )
+        )
+    )
     if plan.ceiling:
         ctx["ceiling"] = plan.ceiling
-        ctx["inclusive"] = bool(
-            raw & terms("بالشحن شامل شامله بالتوصيل delivered including shipped")
-        )
+        ctx["inclusive"] = inclusive
+    elif refine_budget:
+        ctx["inclusive"] = True
     cap = ctx.get("ceiling")
     zone = next(
         (name for name in cfg.zones if norm(name) in t or terms(name) & raw), None
@@ -100,15 +127,20 @@ def consult(c, cfg, s, text, plan, engine, similarity, offer):
         ctx.pop("zone", None)
     zone = ctx.get("zone", "")
 
-    def fits(p):
+    def budget_price(p):
         price = p["price"]
         if ctx.get("inclusive"):
             price += delivery_fee(cfg, price, zone)
-        return not cap or price <= cap * 100
+        return price
+
+    def fits(p):
+        return not cap or budget_price(p) <= cap * 100
 
     def finish(body, kind="search", stage="recommendation", picks=(), quick=()):
         if picks:
             meta["skus"] = ctx["last"] = [p["sku"] for p in picks]
+            if ctx.get("alternative") not in ctx["last"]:
+                ctx.pop("alternative", None)
             ctx.pop("asking", None)
         if quick:
             meta["suggestions"] = list(quick)
@@ -124,6 +156,11 @@ def consult(c, cfg, s, text, plan, engine, similarity, offer):
         return finish(tr(ar, en), "clarify", "discovery")
 
     def add(p, n):
+        if not fits(p):
+            return ask(
+                "سعر القطعة أعلى من الميزانية اللي حددتها. تحب تغيّر الميزانية ولا ندوّر على حاجة أوفر؟",
+                "That item exceeds your budget. Change the budget or look for a cheaper option?",
+            )
         cart = s["cart"].copy()
         cart[p["sku"]] = cart.get(p["sku"], 0) + n
         try:
@@ -151,10 +188,17 @@ def consult(c, cfg, s, text, plan, engine, similarity, offer):
             [p],
         )
 
-    items = catalog(c)
     lookup = {p["sku"]: p for p in items}
     last = [lookup[k] for k in ctx.get("last", []) if k in lookup]
     specific = named(items, t)
+    if specific is None:
+        # Don't let an unknown model fall back to an earlier shopping choice.
+        for key in ("last", "pair", "waiting_for", "alternative"):
+            ctx.pop(key, None)
+        return ask(
+            "محتاج اسم الموديل كامل أو كود المنتج عشان أتأكد من الاختيار.",
+            "Please give the full model name or SKU so I can identify it.",
+        )
     ready = t in (
         "خلاص هاتها",
         "خلاص عايزها",
@@ -228,6 +272,10 @@ def consult(c, cfg, s, text, plan, engine, similarity, offer):
         for x in (
             "بلغني",
             "نبهني",
+            "عرفني اول ما تتوفر",
+            "عرفني لما تتوفر",
+            "ابعتلي لما ترجع",
+            "ابعتلي لما يتوفر",
             "فكرني لما",
             "notify me",
             "back in stock alert",
@@ -246,6 +294,7 @@ def consult(c, cfg, s, text, plan, engine, similarity, offer):
         return watch(c, s, specific or last, t, finish, tr, tools)
     if (
         plan.intent == "add"
+        and not (len(specific) == 1 and not specific[0]["stock"])
         and not concern
         and not (
             raw & terms("لو هل ينفع ممكنش متضيفش تضيفش مستحيل if can could not never")
@@ -269,6 +318,17 @@ def consult(c, cfg, s, text, plan, engine, similarity, offer):
     docs = one(c, select(shop))["knowledge"]
     query = raw | terms(plan.query)
     docs = articles(docs, query, plan, similarity, concern)
+    if inclusive and (plan.ceiling or refine_budget) and concern != "deadline":
+        # A shipping-inclusive limit doesn't request the full delivery timetable.
+        docs = [
+            d
+            for d in docs
+            if not (
+                d.get("group") == "shipping_policy"
+                and "Delivery Times by Region" in d["title"]
+                and not raw & terms("امتي موعد مده هيوصل when long days")
+            )
+        ]
     chunks = []
     if docs:
         meta["sources"] = [d["title"] for d in docs]
@@ -375,6 +435,8 @@ def consult(c, cfg, s, text, plan, engine, similarity, offer):
         concern = "price"
     price = concern in ("price", "discount", "competitor")
     cheaper = price and bool(last or specific)
+    if len(specific) > 1 and "ولا" in raw:
+        plan.intent = "compare"
     comparison = plan.intent == "compare"
     details = (
         ready
@@ -393,8 +455,12 @@ def consult(c, cfg, s, text, plan, engine, similarity, offer):
             "objection",
             quick=[tr("كلّم موظف", "Human support")],
         )
-    if chunks and not (
-        found or model or specific or comparison or price or plan.index is not None
+    if (
+        chunks
+        and not refine_budget
+        and not (
+            found or model or specific or comparison or price or plan.index is not None
+        )
     ):
         if shipping and (s["cart"] or len(last) == 1):
             try:
@@ -475,6 +541,8 @@ def consult(c, cfg, s, text, plan, engine, similarity, offer):
         or model
         or price
         or plan.ceiling
+        or refine_budget
+        or plan.index is not None
         or details
         or plan.intent in ("compare", "stock")
         or raw
@@ -520,7 +588,21 @@ def consult(c, cfg, s, text, plan, engine, similarity, offer):
             allowed = {p["sku"] for p in narrow(items, found)}
             pool = [p for p in pool if p["sku"] in allowed]
         if category:
-            pool = [p for p in pool if category & tags(p)]
+            matches = [p for p in pool if category <= tags(p)]
+            pool = matches or [p for p in pool if category & tags(p)]
+        if refine_budget and not found:
+            previous = lookup.get(ctx.get("alternative"))
+            if previous:
+                # A different brand can replace a sold-out item. Recheck the
+                # same product type even after a prior budget had no matches.
+                pool = [
+                    p
+                    for p in items
+                    if near(p, previous) and p["sku"] not in ctx.get("rejected", [])
+                ]
+                pool.sort(key=lambda p: (p["sku"] != previous["sku"], p["price"]))
+            elif last:
+                pool = [p for p in pool if any(near(p, prev) for prev in last)]
         if cheaper or alternate:
             pool = [
                 p
@@ -580,6 +662,21 @@ def consult(c, cfg, s, text, plan, engine, similarity, offer):
     elif cheaper:
         chunks.insert(0, tr("فاهم إن السعر فارق معاك.", "I hear you on price."))
     if not pool:
+        if cap and (refine_budget or plan.ceiling):
+            # A subsequent "add it" can't refer back to an over-budget pick.
+            ctx.pop("last", None)
+            ctx.pop("pair", None)
+            if len(last) == 1 and not fits(last[0]) and not found:
+                previous = last[0]
+                total = budget_price(previous)
+                label = tr(" بالشحن", " delivered") if ctx.get("inclusive") else ""
+                diff = cash(total - cap * 100)
+                chunks.append(
+                    tr(
+                        f"{previous[lang]}{label} بـ {cash(total)}، أعلى من ميزانيتك بـ {diff}.",
+                        f"{previous[lang]}{label} costs {cash(total)}, {diff} over budget.",
+                    )
+                )
         if required or cheaper or alternate:
             chunks.append(
                 tr(
@@ -818,15 +915,11 @@ def present(
         )
     else:
         chunks.append(tr("بالشحن ", "Delivered ") + cash(q["total"]) + ".")
-    if (
-        ctx.get("ceiling")
-        and p["price"] <= ctx["ceiling"] * 100 < q["total"]
-        and not s["cart"]
-    ):
+    if ctx.get("ceiling") and ctx["ceiling"] * 100 < q["total"] and not s["cart"]:
         chunks.append(
             tr(
-                "الشحن هيخلّي الإجمالي يتعدّى ميزانيتك. تحب ندوّر على اختيار أوفر؟",
-                "Shipping takes this over budget. Want a cheaper option?",
+                "الإجمالي بالشحن أعلى من ميزانيتك. تحب ندوّر على اختيار أوفر؟",
+                "The delivered total is over budget. Want a cheaper option?",
             )
         )
         replies.append(tr("حاجة أرخص", "Something cheaper"))

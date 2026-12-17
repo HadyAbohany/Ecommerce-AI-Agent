@@ -9,6 +9,10 @@ from app.config import ROOT, repository_folder
 
 @pytest.fixture
 def cfg(tmp_path):
+    return shop_settings(tmp_path)
+
+
+def shop_settings(tmp_path):
     return Settings(
         db="sqlite:///" + str(tmp_path / "test.sqlite"),
         staff="x" * 32,
